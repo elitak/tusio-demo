@@ -1,0 +1,45 @@
+version: "3.9"
+
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: tusio-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # MinIO console
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: tusio-app
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      PUBLIC_HOST: http://localhost:3000
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_USE_SSL: "false"
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: uploads
+      MINIO_REGION: us-east-1
+    depends_on:
+      minio:
+        condition: service_healthy
+    volumes:
+      - app_data:/app/data
+
+volumes:
+  minio_data:
+  app_data:
