@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tusio-demo — Resumable File Upload</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 1rem;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 25px 50px -12px rgba(0,0,0,.5);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: .5rem;
+      color: #f8fafc;
+    }
+
+    .subtitle {
+      font-size: .875rem;
+      color: #94a3b8;
+      margin-bottom: 2rem;
+    }
+
+    .drop-zone {
+      border: 2px dashed #334155;
+      border-radius: .75rem;
+      padding: 3rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: #6366f1;
+      background: rgba(99,102,241,.05);
+    }
+
+    .drop-zone input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: .75rem;
+    }
+
+    .drop-label {
+      font-size: .9rem;
+      color: #94a3b8;
+    }
+
+    .drop-label strong {
+      color: #a5b4fc;
+    }
+
+    #file-name {
+      margin-top: .75rem;
+      font-size: .8rem;
+      color: #64748b;
+      min-height: 1.2em;
+    }
+
+    .progress-wrap {
+      margin-top: 1.5rem;
+      display: none;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: .8rem;
+      color: #94a3b8;
+      margin-bottom: .4rem;
+    }
+
+    .progress-bar-track {
+      background: #334155;
+      border-radius: 9999px;
+      height: 8px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+      height: 100%;
+      border-radius: 9999px;
+      width: 0%;
+      transition: width .3s ease;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      margin-top: 1.25rem;
+      width: 100%;
+      padding: .75rem 1.5rem;
+      border-radius: .5rem;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      border: none;
+    }
+
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+    .btn-primary {
+      background: #6366f1;
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: #4f46e5; }
+
+    .btn-secondary {
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    .btn-secondary:hover:not(:disabled) { background: #475569; }
+
+    #status {
+      margin-top: 1rem;
+      font-size: .8rem;
+      color: #94a3b8;
+      min-height: 1.2em;
+      text-align: center;
+    }
+
+    #status.error { color: #f87171; }
+    #status.success { color: #4ade80; }
+
+    /* Result section */
+    #result {
+      display: none;
+      margin-top: 2rem;
+      padding-top: 2rem;
+      border-top: 1px solid #334155;
+      text-align: center;
+    }
+
+    #result h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 1.25rem;
+      color: #f8fafc;
+    }
+
+    #qr-code {
+      display: inline-block;
+      background: #fff;
+      border-radius: .5rem;
+      padding: .75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    #qr-code img {
+      display: block;
+      width: 192px;
+      height: 192px;
+    }
+
+    .short-url-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: .5rem;
+      padding: .75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .short-url-box a {
+      color: #a5b4fc;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: .9rem;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .short-url-box a:hover { text-decoration: underline; }
+
+    .copy-btn {
+      background: #334155;
+      border: none;
+      color: #e2e8f0;
+      border-radius: .375rem;
+      padding: .375rem .625rem;
+      font-size: .75rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background .2s;
+    }
+
+    .copy-btn:hover { background: #475569; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>📤 tusio-demo</h1>
+    <p class="subtitle">Resumable file upload powered by <strong>tus.io</strong> &amp; MinIO.</p>
+
+    <!-- Drop zone -->
+    <div class="drop-zone" id="drop-zone">
+      <input type="file" id="file-input" />
+      <div class="drop-icon">☁️</div>
+      <p class="drop-label"><strong>Click to browse</strong> or drag &amp; drop a file</p>
+      <p id="file-name"></p>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-label">
+        <span id="progress-text">Uploading…</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progress-bar"></div>
+      </div>
+    </div>
+
+    <!-- Buttons -->
+    <button class="btn btn-primary" id="upload-btn" disabled>Upload</button>
+    <button class="btn btn-secondary" id="pause-btn" style="display:none">⏸ Pause</button>
+    <button class="btn btn-secondary" id="resume-btn" style="display:none">▶ Resume</button>
+
+    <p id="status"></p>
+
+    <!-- Result -->
+    <div id="result">
+      <h2>✅ Upload complete!</h2>
+      <div id="qr-code"><img id="qr-img" src="" alt="QR Code" /></div>
+      <div class="short-url-box">
+        <a id="short-link" href="#" target="_blank" rel="noopener"></a>
+        <button class="copy-btn" id="copy-btn" title="Copy to clipboard">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- tus-js-client served locally -->
+  <script src="/tus.min.js"></script>
+  <script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const fileNameEl = document.getElementById('file-name');
+    const progressWrap = document.getElementById('progress-wrap');
+    const progressBar = document.getElementById('progress-bar');
+    const progressPct = document.getElementById('progress-pct');
+    const progressText = document.getElementById('progress-text');
+    const uploadBtn = document.getElementById('upload-btn');
+    const pauseBtn = document.getElementById('pause-btn');
+    const resumeBtn = document.getElementById('resume-btn');
+    const statusEl = document.getElementById('status');
+    const resultEl = document.getElementById('result');
+    const qrImg = document.getElementById('qr-img');
+    const shortLink = document.getElementById('short-link');
+    const copyBtn = document.getElementById('copy-btn');
+
+    let tusUpload = null;
+    let selectedFile = null;
+
+    // Drag & drop visual feedback
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file) setFile(file);
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) setFile(fileInput.files[0]);
+    });
+
+    function setFile(file) {
+      selectedFile = file;
+      fileNameEl.textContent = `${file.name} (${formatBytes(file.size)})`;
+      uploadBtn.disabled = false;
+      resetUI();
+    }
+
+    function resetUI() {
+      resultEl.style.display = 'none';
+      setStatus('');
+      progressWrap.style.display = 'none';
+      updateProgress(0, '');
+      pauseBtn.style.display = 'none';
+      resumeBtn.style.display = 'none';
+      uploadBtn.style.display = '';
+      tusUpload = null;
+    }
+
+    uploadBtn.addEventListener('click', startUpload);
+    pauseBtn.addEventListener('click', () => { if (tusUpload) { tusUpload.abort(); pauseBtn.style.display = 'none'; resumeBtn.style.display = ''; setStatus('Paused.'); } });
+    resumeBtn.addEventListener('click', () => { if (tusUpload) { tusUpload.start(); resumeBtn.style.display = 'none'; pauseBtn.style.display = ''; setStatus('Resuming…'); } });
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(shortLink.href).then(() => {
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
+      });
+    });
+
+    function startUpload() {
+      if (!selectedFile) return;
+
+      uploadBtn.disabled = true;
+      progressWrap.style.display = '';
+      pauseBtn.style.display = '';
+      setStatus('Starting upload…');
+
+      tusUpload = new tus.Upload(selectedFile, {
+        endpoint: '/files',
+        retryDelays: [0, 1000, 3000, 5000],
+        metadata: {
+          filename: selectedFile.name,
+          filetype: selectedFile.type || 'application/octet-stream',
+        },
+        onProgress(bytesUploaded, bytesTotal) {
+          const pct = bytesTotal > 0 ? Math.round(bytesUploaded / bytesTotal * 100) : 0;
+          updateProgress(pct, `Uploading… ${formatBytes(bytesUploaded)} / ${formatBytes(bytesTotal)}`);
+        },
+        onSuccess() {
+          pauseBtn.style.display = 'none';
+          updateProgress(100, 'Finalizing…');
+          setStatus('Processing…', '');
+          fetchResult(tusUpload.url);
+        },
+        onError(err) {
+          pauseBtn.style.display = 'none';
+          resumeBtn.style.display = '';
+          setStatus(`Error: ${err.message || err}`, 'error');
+          uploadBtn.disabled = false;
+        },
+        onShouldRetry(err, retryAttempt) {
+          setStatus(`Retrying… (attempt ${retryAttempt + 1})`);
+          return true;
+        },
+      });
+
+      tusUpload.start();
+    }
+
+    async function fetchResult(uploadUrl) {
+      // Retry a few times in case the server event fires slightly after
+      let attempts = 0;
+      while (attempts < 8) {
+        try {
+          const res = await fetch(`/api/info?uploadUrl=${encodeURIComponent(uploadUrl)}`);
+          if (res.ok) {
+            const { shortUrl, qrCodeDataUrl } = await res.json();
+            showResult(shortUrl, qrCodeDataUrl);
+            return;
+          }
+          if (res.status === 404) {
+            await sleep(500);
+            attempts++;
+            continue;
+          }
+          throw new Error(`HTTP ${res.status}`);
+        } catch (err) {
+          setStatus(`Error fetching result: ${err.message}`, 'error');
+          uploadBtn.disabled = false;
+          return;
+        }
+      }
+      setStatus('Could not fetch short URL — upload may still be processing.', 'error');
+      uploadBtn.disabled = false;
+    }
+
+    function showResult(shortUrl, qrCodeDataUrl) {
+      setStatus('');
+      progressWrap.style.display = 'none';
+      uploadBtn.disabled = false;
+      uploadBtn.textContent = 'Upload another';
+      resultEl.style.display = '';
+      qrImg.src = qrCodeDataUrl;
+      shortLink.href = shortUrl;
+      shortLink.textContent = shortUrl;
+    }
+
+    function updateProgress(pct, text) {
+      progressBar.style.width = `${pct}%`;
+      progressPct.textContent = `${pct}%`;
+      if (text) progressText.textContent = text;
+    }
+
+    function setStatus(msg, type = '') {
+      statusEl.textContent = msg;
+      statusEl.className = type;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+    }
+
+    function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+  </script>
+</body>
+</html>
